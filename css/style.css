@@ -333,6 +333,36 @@ table.list .w { font-family: var(--zh); font-size: 20px; white-space: nowrap; }
   .vrow .add { grid-row: 1 / 3; grid-column: 3; }
 }
 
+/* ---------- Bộ từ có sẵn ---------- */
+.deck-tabs { display: flex; flex-wrap: wrap; margin-top: 12px; }
+.deck-tabs a { padding: 7px 14px; border-radius: 8px; font-weight: 600; font-size: 14px; color: var(--muted); }
+.deck-tabs a b { font-weight: 700; margin-left: 4px; color: var(--primary); }
+.deck-tabs a.on { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+.deck-info { padding: 12px 16px; }
+.deck-info select { margin-left: 6px; padding: 3px 6px; border: 1px solid var(--line); border-radius: 6px; font: inherit; }
+.deck-bar { position: relative; height: 8px; background: #eef1f7; border-radius: 99px; margin: 10px 0 6px; overflow: hidden; }
+.deck-bar i { position: absolute; left: 0; top: 0; bottom: 0; background: #b9c8f8; border-radius: 99px; }
+.deck-bar i.m { background: var(--ok); }
+.flash { position: relative; }
+.flash .new-tag { position: absolute; top: 12px; left: 12px; background: var(--primary-soft); color: var(--primary); }
+.flash .ext-tag { position: absolute; top: 12px; right: 12px; }
+.flash .exvi { color: var(--muted); font-size: 14px; margin-top: 4px; }
+
+.seg-scroll { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.seg-scroll button { white-space: nowrap; }
+@media (max-width: 820px) {
+  .deck-table thead { display: none; }
+  .deck-table, .deck-table tbody { display: block; }
+  .deck-table tr { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 10px; padding: 12px 0; border-bottom: 1px solid var(--line); align-items: baseline; }
+  table.list.deck-table td { padding: 0; border: 0; }
+  .deck-table .c-n { grid-row: 1; grid-column: 1; }
+  .deck-table .c-w { grid-row: 1; grid-column: 2; font-size: 20px; }
+  .deck-table .c-st { grid-row: 1; grid-column: 3; }
+  .deck-table .c-py { grid-column: 2 / 4; color: var(--primary); font-size: 14px; }
+  .deck-table .c-vi { grid-column: 2 / 4; font-weight: 600; }
+  .deck-table .c-ex { grid-column: 2 / 4; margin-top: 4px; }
+}
+
 @media (max-width: 820px) {
   .reading-layout { grid-template-columns: 1fr; }
   .reading-layout .passage { position: static; max-height: none; }

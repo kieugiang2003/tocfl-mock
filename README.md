@@ -14,6 +14,7 @@ data/config.js        Thang điểm, ngưỡng B1/B2, thời gian làm bài Đ�
 data/tests/de-1.js    Nội dung Đề 1: câu hỏi, đáp án, script, giải thích
 data/tests/de-1.vi-*.js  Bản dịch tiếng Việt, từ vựng, ngữ pháp cho từng câu (Nghe / Đọc)
 audio/de-1/           File nghe của Đề 1
+data/decks/tocfl-4.js Bộ 1440 từ vựng TOCFL cấp 4 (TBCL 2026) cho flashcard
 images/de-1/          Hình trong bài Đọc (quảng cáo, thư, sổ tay…)
 ```
 
@@ -34,6 +35,13 @@ images/de-1/          Hình trong bài Đọc (quảng cáo, thư, sổ tay…)
 Lịch sử làm bài và sổ từ được lưu **trong trình duyệt** đang dùng (localStorage), không gửi lên đâu cả.
 - Mỗi trình duyệt hoặc máy có dữ liệu riêng.
 - Xóa dữ liệu duyệt web thì dữ liệu này cũng mất. Hãy vào **Lịch sử → Xuất file sao lưu** định kỳ. Khi đổi máy, dùng **Nhập file sao lưu**.
+
+## Bộ từ vựng có sẵn
+
+Trang **Flashcard** có thêm tab **TOCFL cấp 4** (1440 từ, biên soạn: cô Trần Mỹ Hạnh, meidaychinese.com).
+- Mỗi ngày mở một số từ mới (mặc định 20, chỉnh được 10–100), cộng với các từ đến hạn ôn.
+- Trang **Sổ từ vựng → TOCFL cấp 4** để tra cứu, lọc từ chưa học / đang học / đã nhớ / từ mở rộng (*).
+- Tiến độ học được lưu trong trình duyệt và có trong file sao lưu.
 
 ## Thêm đề mới
 

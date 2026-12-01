@@ -59,8 +59,8 @@
     if (page === "exam") return pageExamGuard();
     if (page === "result") return pageResult(arg, arg2);
     if (page === "history") return pageHistory();
-    if (page === "vocab") return pageVocab();
-    if (page === "flashcards") return pageFlash();
+    if (page === "vocab") return pageVocab(arg);
+    if (page === "flashcards") return pageFlash(arg);
     return pageHome();
   }
   window.addEventListener("hashchange", route);
@@ -89,7 +89,7 @@
 
   function pageHome() {
     const all = attempts();
-    const due = vocab().filter((w) => (w.due || 0) <= Date.now()).length;
+    const due = dueTotal();
     let bestL = null, bestR = null;
     all.forEach((a) => {
       if (a.sections.listening) bestL = Math.max(bestL ?? 0, a.sections.listening.scaled);
@@ -120,7 +120,7 @@
           <div class="stat"><b>${all.length}</b><span>lần làm bài</span></div>
           <div class="stat"><b>${bestL ?? "–"}</b><span>Nghe cao nhất</span></div>
           <div class="stat"><b>${bestR ?? "–"}</b><span>Đọc cao nhất</span></div>
-          <a class="stat" href="#/flashcards" style="color:#fff"><b>${due}</b><span>từ cần ôn hôm nay</span></a>
+          <a class="stat" href="#/flashcards" style="color:#fff"><b>${due}</b><span>thẻ cần học hôm nay</span></a>
         </div>
       </section>
       <h2 class="mt2">Đề thi</h2>
@@ -778,7 +778,7 @@
       saveAttempts(attempts().filter((a) => a.id !== b.dataset.del)); pageHistory();
     }));
     document.getElementById("exp").addEventListener("click", () => {
-      const blob = new Blob([JSON.stringify({ version: 1, exported: Date.now(), attempts: attempts(), vocab: vocab() }, null, 2)], { type: "application/json" });
+      const blob = new Blob([JSON.stringify({ version: 1, exported: Date.now(), attempts: attempts(), vocab: vocab(), decks: Object.fromEntries(DECKS.map((d) => [d.id, deckProg(d.id)])) }, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a"); a.href = url; a.download = `tocfl-backup-${new Date().toISOString().slice(0, 10)}.json`; a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
@@ -791,6 +791,13 @@
         const merged = attempts().concat((d.attempts || []).filter((a) => !ids.has(a.id)));
         const wids = new Set(vocab().map((w) => w.id));
         const mv = vocab().concat((d.vocab || []).filter((w) => !wids.has(w.id)));
+        Object.entries(d.decks || {}).forEach(([id, dp]) => {
+          if (!deckById(id) || !dp || !dp.cards) return;
+          const p = deckProg(id);
+          Object.entries(dp.cards).forEach(([k, c]) => { if (!p.cards[k] || (c.reps || 0) > (p.cards[k].reps || 0)) p.cards[k] = c; });
+          if (dp.newPerDay) p.newPerDay = dp.newPerDay;
+          saveDeckProg(id, p);
+        });
         saveAttempts(merged); saveVocab(mv); toast("Đã nhập dữ liệu"); pageHistory();
       }).catch(() => toast("File không hợp lệ"));
     });
@@ -871,7 +878,60 @@
     setTimeout(() => $("fm").focus(), 30);
   }
 
-  function pageVocab() {
+  function vocabTabs(cur) {
+    return `<div class="seg deck-tabs mt">
+      <a href="#/vocab/" class="${!cur ? "on" : ""}">Sổ từ của tôi <b>${vocab().length}</b></a>
+      ${DECKS.map((d) => `<a href="#/vocab/${esc(d.id)}" class="${cur === d.id ? "on" : ""}">${esc(d.title)} <b>${d.words.length}</b></a>`).join("")}
+    </div>`;
+  }
+
+  function pageDeckList(d) {
+    let q = "", filter = "all", limit = 200;
+    const STATUS = (c) => !c ? ["new", "Chưa học"] : (c.box || 0) >= 4 ? ["ok", "Đã nhớ"] : ["warn", "Đang học"];
+    const norm = (x) => (x || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d");
+    const draw = () => {
+      const s = deckStats(d);
+      const nq = norm(q);
+      const list = d.words.filter((r) => {
+        const c = s.p.cards[r[0]];
+        if (filter === "new" && c) return false;
+        if (filter === "learning" && (!c || (c.box || 0) >= 4)) return false;
+        if (filter === "ok" && (!c || (c.box || 0) < 4)) return false;
+        if (filter === "ext" && r[1] !== "4*") return false;
+        return !q || r[2].includes(q) || norm(r[3]).replace(/\s/g, "").includes(nq.replace(/\s/g, "")) || norm(r[4]).includes(nq);
+      });
+      const rows = list.slice(0, limit).map((r) => {
+        const [cls, txt] = STATUS(s.p.cards[r[0]]);
+        return `<tr><td class="c-n muted small">${r[0]}${r[1] === "4*" ? "*" : ""}</td><td class="c-w w">${esc(r[2])}</td><td class="c-py">${esc(r[3])}</td><td class="c-vi">${esc(r[4])}</td>
+          <td class="c-ex zh small">${esc(r[5])}<div class="muted" style="font-family:var(--ui)">${esc(r[6])}</div></td>
+          <td class="c-st"><span class="tag ${cls === "new" ? "muted" : cls}">${txt}</span></td></tr>`;
+      }).join("");
+      render("vocab", `
+        <div class="row"><h1 style="margin:0">Sổ từ vựng</h1><span class="spacer"></span>
+          <a class="btn primary" href="#/flashcards/${esc(d.id)}">Học flashcard (${s.due + s.newAvail})</a></div>
+        ${vocabTabs(d.id)}
+        <p class="muted small">${esc(d.subtitle || "")} · ${esc(d.credit || "")} · Dấu * là từ mở rộng cùng trình độ.</p>
+        <div class="card mt">
+          <div class="row" style="gap:10px;flex-wrap:wrap">
+            <div class="field" style="flex:1;min-width:220px;margin:0"><input id="q" placeholder="Tìm chữ Hán, pinyin (không dấu cũng được) hoặc nghĩa…" value="${esc(q)}"></div>
+            <div class="seg seg-scroll" id="flt">${[["all", "Tất cả"], ["new", "Chưa học"], ["learning", "Đang học"], ["ok", "Đã nhớ"], ["ext", "Mở rộng *"]].map(([k, v]) => `<button data-f="${k}" class="${filter === k ? "on" : ""}">${v}</button>`).join("")}</div>
+          </div>
+          <div class="small muted mt">${list.length} từ</div>
+          ${list.length ? `<div class="table-wrap"><table class="list deck-table"><thead><tr><th>#</th><th>Từ</th><th>Pinyin</th><th>Nghĩa</th><th>Ví dụ</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : `<div class="empty">Không có từ nào.</div>`}
+          ${list.length > limit ? `<div class="mt" style="text-align:center"><button class="btn" id="moreRows">Xem thêm (${list.length - limit} từ)</button></div>` : ""}
+        </div>`);
+      const qi = document.getElementById("q");
+      qi.addEventListener("input", () => { q = qi.value.trim(); limit = 200; draw(); const n = document.getElementById("q"); n.focus(); n.setSelectionRange(n.value.length, n.value.length); });
+      $app.querySelectorAll("#flt button").forEach((b) => b.addEventListener("click", () => { filter = b.dataset.f; limit = 200; draw(); }));
+      const mr = document.getElementById("moreRows");
+      if (mr) mr.addEventListener("click", () => { limit += 400; draw(); });
+    };
+    draw();
+  }
+
+  function pageVocab(deckId) {
+    const d = deckById(deckId);
+    if (d) return pageDeckList(d);
     let q = "";
     const draw = () => {
       const list = vocab().slice().sort((a, b) => b.added - a.added)
@@ -884,7 +944,8 @@
       render("vocab", `
         <div class="row"><h1 style="margin:0">Sổ từ vựng</h1><span class="spacer"></span>
           <button class="btn" id="add">＋ Thêm từ</button>
-          <a class="btn primary" href="#/flashcards">Ôn flashcard (${due})</a></div>
+          <a class="btn primary" href="#/flashcards/">Ôn flashcard (${due})</a></div>
+        ${vocabTabs("")}
         <p class="muted small">Tổng ${vocab().length} từ. Mẹo: ở trang chữa bài, bôi đen từ trong script để lưu nhanh.</p>
         <div class="card mt">
           <div class="field"><input id="q" placeholder="Tìm theo chữ Hán, pinyin hoặc nghĩa…" value="${esc(q)}"></div>
@@ -916,46 +977,148 @@
     return w;
   }
 
-  function pageFlash() {
-    let queue = vocab().filter((w) => (w.due || 0) <= Date.now()).sort(() => Math.random() - 0.5).map((w) => w.id);
+  /* ================= Bộ từ có sẵn (deck) ================= */
+  const DECKS = window.TOCFL_DECKS || [];
+  const deckById = (id) => DECKS.find((d) => d.id === id);
+  const todayKey = () => new Date().toLocaleDateString("sv");
+  const deckProg = (id) => {
+    const p = store.get("deck." + id, null) || { cards: {}, newPerDay: 20, day: "", newToday: 0 };
+    if (p.day !== todayKey()) { p.day = todayKey(); p.newToday = 0; }
+    return p;
+  };
+  const saveDeckProg = (id, p) => store.set("deck." + id, p);
+  function deckStats(d) {
+    const p = deckProg(d.id), now = Date.now();
+    const learned = Object.keys(p.cards).length;
+    const due = Object.values(p.cards).filter((c) => (c.due || 0) <= now).length;
+    const mastered = Object.values(p.cards).filter((c) => (c.box || 0) >= 4).length;
+    const newAvail = Math.min(Math.max(0, p.newPerDay - p.newToday), d.words.length - learned);
+    return { learned, due, mastered, newAvail, total: d.words.length, p };
+  }
+  const deckCard = (r) => r && { key: String(r[0]), n: r[0], tag: r[1], word: r[2], pinyin: r[3], meaning: r[4], example: r[5], exvi: r[6] };
+  // Nguồn thẻ: sổ từ cá nhân ("") hoặc một bộ từ có sẵn
+  function flashSource(deckId) {
+    const d = deckById(deckId);
+    if (!d) return {
+      id: "", title: "Sổ từ của tôi",
+      card: (key) => { const w = vocab().find((x) => x.id === key); return w && { key: w.id, word: w.word, pinyin: w.pinyin, meaning: w.meaning, example: w.example }; },
+      state: (key) => vocab().find((x) => x.id === key) || {},
+      dueKeys: () => vocab().filter((w) => (w.due || 0) <= Date.now()).map((w) => w.id),
+      newKeys: () => [],
+      allKeys: () => vocab().map((w) => w.id),
+      save: (key, g) => { const list = vocab(); const w = list.find((x) => x.id === key); if (w) { grade(w, g); saveVocab(list); } }
+    };
+    const map = new Map(d.words.map((r) => [String(r[0]), r]));
+    return {
+      id: d.id, title: d.title, deck: d,
+      card: (key) => deckCard(map.get(key)),
+      state: (key) => deckProg(d.id).cards[key] || {},
+      dueKeys: () => Object.entries(deckProg(d.id).cards).filter(([, c]) => (c.due || 0) <= Date.now()).map(([k]) => k),
+      newKeys: () => { const s = deckStats(d); return d.words.filter((r) => !s.p.cards[r[0]]).slice(0, s.newAvail).map((r) => String(r[0])); },
+      allKeys: () => Object.keys(deckProg(d.id).cards),
+      save: (key, g) => {
+        const p = deckProg(d.id); const isNew = !p.cards[key];
+        const c = grade(Object.assign({}, p.cards[key]), g);
+        p.cards[key] = { box: c.box, due: c.due, reps: c.reps };
+        if (isNew) p.newToday++;
+        saveDeckProg(d.id, p);
+      }
+    };
+  }
+  function dueTotal() {
+    return vocab().filter((w) => (w.due || 0) <= Date.now()).length +
+      DECKS.reduce((n, d) => { const s = deckStats(d); return n + s.due + s.newAvail; }, 0);
+  }
+
+  function pageFlash(deckId) {
+    if (deckId === undefined) deckId = store.get("flashDeck", vocab().length ? "" : (DECKS[0] ? DECKS[0].id : ""));
+    if (deckId && !deckById(deckId)) deckId = "";
+    store.set("flashDeck", deckId || "");
+    const src = flashSource(deckId);
+    const shuffle = (a) => a.sort(() => Math.random() - 0.5);
+    const isNewKey = new Set(src.newKeys());
+    let queue = shuffle(src.dueKeys()).concat([...isNewKey]);
     let flipped = false, reviewed = 0, mode = "due";
+
+    const tabs = () => {
+      const mine = vocab().filter((w) => (w.due || 0) <= Date.now()).length;
+      return `<div class="seg deck-tabs">
+        <a href="#/flashcards/" class="${!src.id ? "on" : ""}">Sổ từ của tôi <b>${mine}</b></a>
+        ${DECKS.map((d) => { const s = deckStats(d); return `<a href="#/flashcards/${esc(d.id)}" class="${src.id === d.id ? "on" : ""}">${esc(d.title)} <b>${s.due + s.newAvail}</b></a>`; }).join("")}
+      </div>`;
+    };
+    const deckInfo = () => {
+      if (!src.deck) return "";
+      const s = deckStats(src.deck);
+      return `<div class="card deck-info mt">
+        <div class="row small"><b>${esc(src.deck.title)}</b><span class="muted">${esc(src.deck.subtitle || "")}</span><span class="spacer"></span>
+          <label class="muted">Từ mới mỗi ngày
+            <select id="npd">${[10, 20, 30, 50, 100].map((v) => `<option ${v === s.p.newPerDay ? "selected" : ""}>${v}</option>`).join("")}</select></label></div>
+        <div class="deck-bar"><i style="width:${(s.learned / s.total) * 100}%"></i><i class="m" style="width:${(s.mastered / s.total) * 100}%"></i></div>
+        <div class="small muted">Đã học ${s.learned}/${s.total} từ · Đã nhớ chắc ${s.mastered} · Hôm nay: ${s.due} thẻ cần ôn, ${s.newAvail} từ mới</div>
+      </div>`;
+    };
+    const bindTop = () => {
+      const sel = document.getElementById("npd");
+      if (sel) sel.addEventListener("change", () => {
+        const p = deckProg(src.id); p.newPerDay = +sel.value; saveDeckProg(src.id, p);
+        pageFlash(src.id);
+      });
+    };
+
     const draw = () => {
-      const list = vocab();
-      const w = list.find((x) => x.id === queue[0]);
+      const key = queue[0];
+      const w = key && src.card(key);
       if (!w) {
-        render("flashcards", `<div class="flash-wrap"><h1>Flashcard</h1>
-          <div class="card mt empty">${reviewed ? `🎉 Đã ôn xong ${reviewed} thẻ hôm nay!` : list.length ? "Không có thẻ nào cần ôn lúc này." : "Sổ từ đang trống. Hãy lưu từ khi chữa bài."}
-          ${list.length ? `<div class="mt"><button class="btn" id="all">Ôn tất cả ${list.length} từ</button></div>` : ""}</div></div>`);
+        const total = src.allKeys().length;
+        let body;
+        if (src.deck) {
+          const s = deckStats(src.deck);
+          body = s.learned >= s.total && !s.due ? "🎉 Bạn đã học hết bộ từ này!" : `${reviewed ? `🎉 Xong ${reviewed} thẻ!` : "Hôm nay không còn thẻ nào."} Quay lại vào ngày mai để ôn tiếp nhé.`;
+          body += s.learned < s.total ? `<div class="mt"><button class="btn primary" id="more">＋ Học thêm 10 từ mới</button></div>` : "";
+        } else {
+          body = reviewed ? `🎉 Đã ôn xong ${reviewed} thẻ hôm nay!` : total ? "Không có thẻ nào cần ôn lúc này." : "Sổ từ đang trống. Hãy lưu từ khi chữa bài, hoặc chọn bộ từ có sẵn ở trên.";
+          body += total ? `<div class="mt"><button class="btn" id="all">Ôn tất cả ${total} từ</button></div>` : "";
+        }
+        render("flashcards", `<div class="flash-wrap"><h1>Flashcard</h1>${tabs()}${deckInfo()}<div class="card mt empty">${body}</div></div>`);
+        bindTop();
         const b = document.getElementById("all");
-        if (b) b.addEventListener("click", () => { mode = "all"; queue = vocab().sort(() => Math.random() - 0.5).map((x) => x.id); draw(); });
+        if (b) b.addEventListener("click", () => { mode = "all"; queue = shuffle(src.allKeys()); draw(); });
+        const m = document.getElementById("more");
+        if (m) m.addEventListener("click", () => { const p = deckProg(src.id); p.newToday = Math.max(0, p.newToday - 10); saveDeckProg(src.id, p); pageFlash(src.id); });
         return;
       }
+      const st = src.state(key);
+      const isNew = isNewKey.has(key) && !src.state(key).reps;
       render("flashcards", `<div class="flash-wrap">
         <div class="row"><h1 style="margin:0">Flashcard</h1><span class="spacer"></span><span class="muted small">Còn ${queue.length} thẻ${mode === "all" ? " (ôn tất cả)" : ""}</span></div>
+        ${tabs()}${deckInfo()}
         <div class="flash mt" id="card">
+          ${isNew ? '<span class="tag new-tag">Từ mới</span>' : ""}${w.tag === "4*" ? '<span class="tag muted ext-tag">Mở rộng</span>' : ""}
           <div class="word">${esc(w.word)}</div>
-          ${flipped ? `<div class="py">${esc(w.pinyin || "")}</div><div class="mean">${esc(w.meaning || "(chưa có nghĩa)")}</div>${w.example ? `<div class="ex">${esc(w.example)}</div>` : ""}` : `<div class="muted small mt">Bấm vào thẻ hoặc phím Space để lật</div>`}
+          ${flipped ? `<div class="py">${esc(w.pinyin || "")}</div><div class="mean">${esc(w.meaning || "(chưa có nghĩa)")}</div>${w.example ? `<div class="ex">${esc(w.example)}</div>` : ""}${w.exvi ? `<div class="exvi">${esc(w.exvi)}</div>` : ""}` : `<div class="muted small mt">Bấm vào thẻ hoặc phím Space để lật</div>`}
         </div>
         ${flipped ? `<div class="grade">
           <button class="g0" data-g="0">Quên<small>1 phút</small></button>
-          <button class="g1" data-g="1">Khó<small>${INTERVALS[Math.max(1, w.box || 0)]} ngày</small></button>
-          <button class="g2" data-g="2">Nhớ<small>${INTERVALS[Math.min(6, (w.box || 0) + 1)]} ngày</small></button>
-          <button class="g3" data-g="3">Dễ<small>${INTERVALS[Math.min(6, (w.box || 0) + 2)]} ngày</small></button>
+          <button class="g1" data-g="1">Khó<small>${INTERVALS[Math.max(1, st.box || 0)]} ngày</small></button>
+          <button class="g2" data-g="2">Nhớ<small>${INTERVALS[Math.min(6, (st.box || 0) + 1)]} ngày</small></button>
+          <button class="g3" data-g="3">Dễ<small>${INTERVALS[Math.min(6, (st.box || 0) + 2)]} ngày</small></button>
         </div>` : ""}
+        ${src.deck ? `<div class="small muted mt" style="text-align:center">${esc(src.deck.credit || "")}</div>` : ""}
       </div>`);
+      bindTop();
       document.getElementById("card").addEventListener("click", () => { flipped = !flipped; draw(); });
       $app.querySelectorAll("[data-g]").forEach((b) => b.addEventListener("click", () => doGrade(+b.dataset.g)));
     };
     const doGrade = (g) => {
-      const list = vocab();
-      const w = list.find((x) => x.id === queue[0]); if (!w) return;
-      grade(w, g); saveVocab(list);
+      const key = queue[0]; if (!key) return;
+      src.save(key, g);
       queue.shift();
-      if (g === 0) queue.push(w.id); // gặp lại trong lượt này
+      if (g === 0) queue.push(key); // gặp lại trong lượt này
       reviewed++; flipped = false; draw();
     };
     const onKey = (e) => {
-      if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
+      if (["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName)) return;
       if (e.code === "Space") { e.preventDefault(); flipped = !flipped; draw(); }
       else if (flipped && ["1", "2", "3", "4"].includes(e.key)) doGrade(+e.key - 1);
     };
