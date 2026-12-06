@@ -15,6 +15,7 @@ data/tests/de-1.js    Nội dung Đề 1: câu hỏi, đáp án, script, giải 
 data/tests/de-1.vi-*.js  Bản dịch tiếng Việt, từ vựng, ngữ pháp cho từng câu (Nghe / Đọc)
 audio/de-1/           File nghe của Đề 1
 data/decks/tocfl-4.js Bộ 1440 từ vựng TOCFL cấp 4 (TBCL 2026) cho flashcard
+data/decks/suc-khoe.js Bộ 108 từ chủ đề sức khỏe (từ 4 đề mock + 當代中文課程 3 Bài 10)
 images/de-1/          Hình trong bài Đọc (quảng cáo, thư, sổ tay…)
 ```
 
@@ -39,7 +40,9 @@ Lịch sử làm bài và sổ từ được lưu **trong trình duyệt** đang
 ## Bộ từ vựng có sẵn
 
 Trang **Flashcard** có thêm tab **TOCFL cấp 4** (1440 từ, biên soạn: cô Trần Mỹ Hạnh, meidaychinese.com).
-- Mỗi ngày mở một số từ mới (mặc định 20, chỉnh được 10–100), cộng với các từ đến hạn ôn.
+- Mỗi ngày mở một số từ mới (mặc định 30, chỉnh được 10–100), cộng với các từ đến hạn ôn.
+- Lịch ôn: học lần đầu → **10 phút → 24 giờ → 3 ngày → 1 tuần → 1 tháng** (sau đó mỗi tháng). Quên thì quay về 10 phút, Khó thì giữ mốc hiện tại.
+- Bộ **Sức khỏe**: 108 từ chia 7 nhóm (Bệnh viện, Khám chữa, Triệu chứng, Ăn uống, Vận động, Tinh thần, Y tế); câu ví dụ trích nguyên văn từ đề/giáo trình, có ghi nguồn.
 - Trang **Sổ từ vựng → TOCFL cấp 4** để tra cứu, lọc từ chưa học / đang học / đã nhớ / từ mở rộng (*).
 - Tiến độ học được lưu trong trình duyệt và có trong file sao lưu.
 

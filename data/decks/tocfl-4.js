@@ -7,6 +7,7 @@ window.TOCFL_DECKS.push({
   title: "TOCFL cấp 4",
   subtitle: "TBCL 2026 · 1440 từ",
   credit: "Biên soạn: cô Trần Mỹ Hạnh (meidaychinese.com)",
+  tagFilters: [["4*", "Mở rộng *"]],
   words: [
     [1,"4","植物","zhíwù","thực vật","這個公園裡有很多不同的植物。","Trong công viên này có nhiều loại thực vật khác nhau."],
     [2,"4","阿公","āgōng","ông (nội/ngoại) (khẩu ngữ Đài Loan)","阿公今年八十歲了。","Ông năm nay tám mươi tuổi rồi."],
